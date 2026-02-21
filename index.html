@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Bayern Run</title>
+
+<style>
+:root {
+    --bg:#0f1115;
+    --card:#16181f;
+    --text:#eaeaea;
+    --sub:#aaa;
+    --accent:#242832;
+    --hover:#2f3542;
+    --canvas:#111;
+}
+
+.light-mode {
+    --bg:#f4f4f4;
+    --card:#ffffff;
+    --text:#222;
+    --sub:#555;
+    --accent:#e0e0e0;
+    --hover:#d0d0d0;
+    --canvas:#eaeaea;
+}
+
+*{box-sizing:border-box;margin:0;padding:0;font-family:Arial}
+
+body{
+    background:var(--bg);
+    color:var(--text);
+    transition:0.3s;
+}
+
+header{
+    background:var(--card);
+    padding:15px 40px;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    border-bottom:1px solid #2a2e38;
+}
+
+.logo{font-size:22px;font-weight:bold}
+
+nav a{
+    color:var(--sub);
+    margin-left:25px;
+    text-decoration:none;
+    cursor:pointer;
+}
+
+nav a:hover{color:var(--text)}
+
+.mode-toggle{
+    font-size:20px;
+    cursor:pointer;
+    margin-left:20px;
+}
+
+.container{
+    display:flex;
+    justify-content:center;
+    padding:40px 20px;
+}
+
+.page{
+    display:none;
+    width:100%;
+    max-width:900px;
+}
+
+.active{display:block}
+
+.card{
+    background:var(--card);
+    padding:30px;
+    border-radius:12px;
+    box-shadow:0 0 40px rgba(0,0,0,0.5);
+}
+
+canvas{
+    display:block;
+    margin:20px auto;
+    background:var(--canvas);
+    border-radius:8px;
+}
+
+button{
+    background:var(--accent);
+    color:var(--text);
+    border:none;
+    padding:8px 18px;
+    border-radius:6px;
+    cursor:pointer;
+}
+
+button:hover{background:var(--hover)}
+
+footer{
+    text-align:center;
+    padding:20px;
+    color:var(--sub);
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <div class="logo">BAYERN RUN</div>
+    <nav>
+        <a onclick="showPage('home')">Home</a>
+        <a onclick="showPage('game')">Game</a>
+        <a onclick="showPage('about')">About</a>
+        <span class="mode-toggle" onclick="toggleMode()" id="modeIcon">🌙</span>
+    </nav>
+</header>
+
+<div class="container">
+
+<!-- HOME -->
+<div id="home" class="page active">
+    <div class="card">
+        <h1>Welcome to Bayern Run</h1>
+        <br>
+        <p>A fast paced endless runner built with HTML Canvas.</p>
+        <br>
+        <button onclick="showPage('game')">Play Now</button>
+    </div>
+</div>
+
+<!-- GAME -->
+<div id="game" class="page">
+    <div class="card">
+        <div id="ui">Pont: 0 | Rekord: 0</div>
+        <canvas id="gameCanvas"></canvas>
+        <div style="text-align:center;margin-top:15px;">
+            <button onclick="restartGame()">Restart</button>
+            <button onclick="resetHighscore()">Reset HS</button>
+        </div>
+    </div>
+</div>
+
+<!-- ABOUT -->
+<div id="about" class="page">
+    <div class="card">
+        <h2>About Bayern Run</h2>
+        <br>
+        <p>This is a custom built endless runner game.</p>
+        <p>Built with HTML, CSS and JavaScript Canvas.</p>
+        <br>
+        <p>Features:</p>
+        <ul>
+            <li>Dynamic difficulty</li>
+            <li>Highscore saving</li>
+            <li>Dark / Light mode</li>
+            <li>Responsive layout</li>
+        </ul>
+    </div>
+</div>
+
+</div>
+
+<footer>
+© 2026 Bayern Run | Indie Web Game
+</footer>
+
+<script>
+/* ===== PAGE NAVIGATION ===== */
+function showPage(id){
+    document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));
+    document.getElementById(id).classList.add("active");
+}
+
+/* ===== DARK / LIGHT MODE ===== */
+const modeIcon=document.getElementById("modeIcon");
+
+function toggleMode(){
+    document.body.classList.toggle("light-mode");
+    if(document.body.classList.contains("light-mode")){
+        modeIcon.textContent="☀";
+        localStorage.setItem("theme","light");
+    }else{
+        modeIcon.textContent="🌙";
+        localStorage.setItem("theme","dark");
+    }
+}
+
+if(localStorage.getItem("theme")==="light"){
+    document.body.classList.add("light-mode");
+    modeIcon.textContent="☀";
+}
+
+/* ===== GAME CODE ===== */
+
+const canvas=document.getElementById("gameCanvas");
+const ctx=canvas.getContext("2d");
+
+canvas.width=800;
+canvas.height=400;
+
+const groundY=280;
+
+let img=new Image();
+img.src="player.png";
+
+let player={x:100,y:groundY,w:70,h:70,vy:0};
+
+let gravity=1;
+let jumpPower=-18;
+let obstacles=[];
+let speed=6;
+let score=0;
+let highScore=localStorage.getItem("bayernHighScore")||0;
+let gameOver=false;
+let spawnTimer=0;
+
+function spawnObstacle(){
+    if(obstacles.length>=2)return;
+    let h=30+Math.random()*40;
+    obstacles.push({
+        x:canvas.width,
+        y:groundY+(player.h-h),
+        w:25+Math.random()*20,
+        h:h,
+        counted:false
+    });
+}
+
+function update(){
+    if(gameOver)return;
+
+    player.vy+=gravity;
+    player.y+=player.vy;
+
+    if(player.y>groundY){
+        player.y=groundY;
+        player.vy=0;
+    }
+
+    spawnTimer++;
+    if(spawnTimer>120){
+        spawnObstacle();
+        spawnTimer=0;
+    }
+
+    obstacles.forEach(o=>o.x-=speed);
+    obstacles=obstacles.filter(o=>o.x+o.w>0);
+
+    obstacles.forEach(o=>{
+        if(!o.counted&&o.x+o.w<player.x){
+            score++;
+            o.counted=true;
+        }
+    });
+
+    obstacles.forEach(o=>{
+        if(player.x<o.x+o.w&&
+           player.x+player.w>o.x&&
+           player.y<o.y+o.h&&
+           player.y+player.h>o.y){
+            gameOver=true;
+            if(score>highScore){
+                highScore=score;
+                localStorage.setItem("bayernHighScore",highScore);
+            }
+        }
+    });
+
+    speed=6+Math.floor(score/5);
+
+    document.getElementById("ui").textContent=
+        "Pont: "+score+" | Rekord: "+highScore;
+}
+
+function draw(){
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    ctx.fillStyle="#444";
+    ctx.fillRect(0,groundY+player.h,canvas.width,4);
+    ctx.drawImage(img,player.x,player.y,player.w,player.h);
+    ctx.fillStyle="#666";
+    obstacles.forEach(o=>ctx.fillRect(o.x,o.y,o.w,o.h));
+    if(gameOver){
+        ctx.fillStyle="#ff4444";
+        ctx.font="36px Arial";
+        ctx.fillText("VÉGE - SPACE restart",200,200);
+    }
+}
+
+function loop(){
+    update();
+    draw();
+    requestAnimationFrame(loop);
+}
+
+function restartGame(){
+    score=0;
+    speed=6;
+    obstacles=[];
+    gameOver=false;
+    spawnTimer=0;
+}
+
+function resetHighscore(){
+    highScore=0;
+    localStorage.setItem("bayernHighScore",0);
+}
+
+document.addEventListener("keydown",e=>{
+    if(e.code==="Space"){
+        if(gameOver)restartGame();
+        else if(player.vy===0)player.vy=jumpPower;
+    }
+});
+
+loop();
+</script>
+
+</body>
+</html>
